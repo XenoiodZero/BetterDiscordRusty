@@ -1,0 +1,30 @@
+[package]
+name = "rd-installer-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Cross-platform Discord channel discovery, Phoenix vs Electron binary detector, injector, repair, and Rust-updater persistence"
+
+[dependencies]
+rd-core.workspace = true
+rd-asar.workspace = true
+object.workspace = true
+memchr.workspace = true
+toml.workspace = true
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+dirs.workspace = true
+walkdir.workspace = true
+sha2.workspace = true
+hex.workspace = true
+chrono.workspace = true
+notify.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

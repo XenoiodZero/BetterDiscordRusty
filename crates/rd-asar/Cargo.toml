@@ -1,0 +1,20 @@
+[package]
+name = "rd-asar"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure-Rust Electron ASAR archive reader, unpacker, packer, and bootstrapper"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+walkdir.workspace = true
+sha2.workspace = true
+hex.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

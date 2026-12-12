@@ -1,0 +1,19 @@
+[package]
+name = "rd-meta"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "BetterDiscord JSDoc metadata parser and static JS AST capability analyzer"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+semver.workspace = true
+thiserror.workspace = true
+regex.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,28 @@
+[package]
+name = "rd-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Core RustyDiscord addon lifecycle manager, SettingsStore, BdApi.Data JsonStore, and watcher"
+
+[dependencies]
+rd-meta.workspace = true
+rd-theme-engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+parking_lot.workspace = true
+regex.workspace = true
+chrono.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+dirs.workspace = true
+notify.workspace = true
+ureq.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,22 @@
+[package]
+name = "rd-js-bridge"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Embedded pure-Rust ECMAScript runtime (Boa) providing headless BdApi compatibility on Project Phoenix"
+
+[dependencies]
+rd-core.workspace = true
+rd-meta.workspace = true
+boa_engine.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+parking_lot.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

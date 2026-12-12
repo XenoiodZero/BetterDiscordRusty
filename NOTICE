@@ -1,0 +1,14 @@
+RustyDiscord
+Copyright 2026 RustyDiscord Contributors
+
+This product is a Rust rewrite and derivative fork of BetterDiscord
+(https://github.com/BetterDiscord/BetterDiscord), originally developed by
+Zachary Rauen and the BetterDiscord Contributors, licensed under the
+Apache License, Version 2.0.
+
+Original BetterDiscord Copyright:
+Copyright 2018-2026 Zachary Rauen and BetterDiscord Contributors
+
+Portions of the locale translation files under `assets/locales/` and SVG
+assets under `assets/svgs/` originate from the BetterDiscord project under
+the Apache License, Version 2.0.

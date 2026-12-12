@@ -1,0 +1,73 @@
+package rustydiscord:plugin@0.1.0;
+
+/// Host capabilities exposed to sandboxed RustyDiscord `.wasm` plugins.
+/// Works identically across Discord Project Phoenix (Rust + GPUI) and Discord Electron.
+interface host {
+    enum log-level {
+        trace,
+        debug,
+        info,
+        warn,
+        error,
+    }
+
+    enum toast-kind {
+        info,
+        success,
+        warning,
+        error,
+    }
+
+    record http-request {
+        method: string,
+        url: string,
+        headers-json: string,
+        body: option<list<u8>>,
+    }
+
+    record http-response {
+        status: u16,
+        headers-json: string,
+        body: list<u8>,
+    }
+
+    /// Emit a structured log entry scoped to the calling plugin.
+    log: func(level: log-level, message: string);
+
+    /// Display a native toast notification in either Electron or Project Phoenix UI.
+    show-toast: func(message: string, kind: toast-kind);
+
+    /// Read a JSON-serialized value from the plugin's `<PluginName>.config.json` store (`BdApi.Data.load`).
+    data-load: func(key: string) -> option<string>;
+
+    /// Persist a JSON-serialized value to `<PluginName>.config.json` (`BdApi.Data.save`).
+    data-save: func(key: string, value-json: string) -> result<_, string>;
+
+    /// Delete a key from `<PluginName>.config.json` (`BdApi.Data.delete`).
+    data-delete: func(key: string) -> result<_, string>;
+
+    /// Perform a capability-checked HTTP request (`BdApi.Net.fetch`).
+    /// Requires `net:<domain>` or `net:*` in the plugin manifest permissions.
+    net-fetch: func(req: http-request) -> result<http-response, string>;
+}
+
+/// Lifecycle and event callbacks exported by a RustyDiscord `.wasm` plugin.
+interface guest {
+    /// Return static plugin manifest metadata and declarative settings schema as JSON.
+    manifest-json: func() -> string;
+
+    /// Invoked when the plugin is enabled/started (`start()`).
+    on-start: func() -> result<_, string>;
+
+    /// Invoked when the plugin is disabled/unloaded (`stop()`).
+    on-stop: func() -> result<_, string>;
+
+    /// Invoked when a subscribed Discord client event dispatches (JSON payload).
+    /// Returns optional modified/intercepted action JSON.
+    on-event: func(event-json: string) -> result<option<string>, string>;
+}
+
+world rusty-plugin {
+    import host;
+    export guest;
+}

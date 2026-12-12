@@ -1,5 +1,28 @@
-dist/
-node_modules
-.env
-.idea/
+# Rust / Cargo
+/target/
+**/*.rs.bk
+
+# Native Node-API & Dynamic Library Artifacts
+*.node
+*.dll
+*.dylib
+*.so
+*.pdb
+*.exp
+*.lib
+
+# WebAssembly Build Outputs
+packages/bd-compat-shim/pkg/
+packages/bd-compat-shim/dist/
+packages/bd-compat-shim/node_modules/
+*.wasm
+
+# ASAR & Backup Test Artifacts
+*.asar
+*.asar.backup
+
+# OS / Editor
 .DS_Store
+Thumbs.db
+.idea/
+.vscode/

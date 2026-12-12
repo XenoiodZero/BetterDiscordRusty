@@ -1,0 +1,112 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/rd-core",
+    "crates/rd-meta",
+    "crates/rd-theme-engine",
+    "crates/rd-plugin-host",
+    "crates/rd-plugin-sdk",
+    "crates/rd-plugin-macros",
+    "crates/rd-js-bridge",
+    "crates/rd-phoenix-loader",
+    "crates/rd-phoenix-hook",
+    "crates/rd-asar",
+    "crates/rd-electron-napi",
+    "crates/rd-electron-wasm",
+    "crates/rd-installer-core",
+    "crates/rd-cli",
+    "crates/rd-installer-gui",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/BetterDiscord/BetterDiscord"
+authors = ["RustyDiscord Contributors"]
+
+[workspace.dependencies]
+# Internal workspace crates
+rd-core = { path = "crates/rd-core" }
+rd-meta = { path = "crates/rd-meta" }
+rd-theme-engine = { path = "crates/rd-theme-engine" }
+rd-plugin-host = { path = "crates/rd-plugin-host" }
+rd-plugin-sdk = { path = "crates/rd-plugin-sdk" }
+rd-plugin-macros = { path = "crates/rd-plugin-macros" }
+rd-js-bridge = { path = "crates/rd-js-bridge" }
+rd-phoenix-hook = { path = "crates/rd-phoenix-hook" }
+rd-asar = { path = "crates/rd-asar" }
+rd-installer-core = { path = "crates/rd-installer-core" }
+
+# Serialization & formats
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+
+# Error handling, concurrency & logging
+thiserror = "2.0"
+anyhow = "1.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+parking_lot = "0.12"
+
+# Filesystem, OS directories & file watching
+dirs = "6.0"
+notify = "8.0"
+walkdir = "2.5"
+tempfile = "3.15"
+
+# Parsing, CSS, SemVer, Regex & Crypto
+cssparser = "0.34"
+regex = "1.11"
+semver = { version = "1.0", features = ["serde"] }
+sha2 = "0.10"
+hex = "0.4"
+chrono = { version = "0.4", features = ["serde"] }
+
+# Sandboxed WebAssembly runtime & Pure-Rust JS engine
+wasmi = "0.40"
+boa_engine = "0.20"
+
+# Proc-macro tooling for Rust Plugin SDK
+syn = { version = "2.0", features = ["full", "extra-traits"] }
+quote = "1.0"
+proc-macro2 = "1.0"
+
+# Networking (OS native TLS: Schannel / SecureTransport / OpenSSL, zero CMake)
+ureq = { version = "2.12", default-features = false, features = ["native-tls", "json"] }
+
+# Binary inspection & native hooking
+object = "0.36"
+memchr = "2.7"
+
+# Electron bridges (N-API & WebAssembly)
+napi = { version = "2.16", default-features = false, features = ["napi8", "serde-json"] }
+napi-derive = "2.16"
+napi-build = "2.1"
+wasm-bindgen = "0.2"
+serde-wasm-bindgen = "0.6"
+js-sys = "0.3"
+
+# CLI & Native GUI Installer
+clap = { version = "4.5", features = ["derive"] }
+iced = { version = "0.13", default-features = false, features = ["tiny-skia", "tokio"] }
+tokio = { version = "1.42", features = ["rt-multi-thread", "macros", "sync", "time"] }
+
+# Platform-specific Windows bindings
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+opt-level = 3

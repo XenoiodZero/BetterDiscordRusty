@@ -1,0 +1,28 @@
+[package]
+name = "rd-phoenix-hook"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "SIMD binary signature scanner, function detour manager, GPUI theme bridge, and GPU overlay state for Discord Project Phoenix"
+
+[dependencies]
+rd-core.workspace = true
+rd-theme-engine.workspace = true
+rd-plugin-host.workspace = true
+rd-js-bridge.workspace = true
+object.workspace = true
+memchr.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+parking_lot.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

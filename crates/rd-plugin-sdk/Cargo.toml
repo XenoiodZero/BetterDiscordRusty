@@ -1,0 +1,15 @@
+[package]
+name = "rd-plugin-sdk"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Public Rust SDK for writing sandboxed RustyDiscord .wasm plugins"
+
+[dependencies]
+rd-plugin-macros.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

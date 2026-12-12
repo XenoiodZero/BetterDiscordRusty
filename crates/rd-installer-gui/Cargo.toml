@@ -1,0 +1,21 @@
+[package]
+name = "rd-installer-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Standalone pure-Rust native GUI installer for RustyDiscord (Electron & Project Phoenix)"
+
+[[bin]]
+name = "rustydiscord-installer"
+path = "src/main.rs"
+
+[dependencies]
+rd-core.workspace = true
+rd-installer-core.workspace = true
+iced.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

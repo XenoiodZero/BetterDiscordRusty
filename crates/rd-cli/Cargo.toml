@@ -1,0 +1,24 @@
+[package]
+name = "rd-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "RustyDiscord CLI (`rdcli`) replacing bdcli for installing, managing addons, watching updates, and scaffolding Rust plugins"
+
+[[bin]]
+name = "rdcli"
+path = "src/main.rs"
+
+[dependencies]
+rd-core.workspace = true
+rd-meta.workspace = true
+rd-theme-engine.workspace = true
+rd-installer-core.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,27 @@
+[package]
+name = "rd-electron-napi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Node-API (napi-rs) native addon replacing BetterDiscord Electron main and preload backend duties"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rd-core.workspace = true
+rd-meta.workspace = true
+rd-theme-engine.workspace = true
+rd-plugin-host.workspace = true
+napi.workspace = true
+napi-derive.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+parking_lot.workspace = true
+tracing.workspace = true
+
+[build-dependencies]
+napi-build.workspace = true
+
+[lints]
+workspace = true

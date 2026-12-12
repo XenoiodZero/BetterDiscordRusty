@@ -1,0 +1,27 @@
+[package]
+name = "rd-phoenix-loader"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Dynamic library proxy (version.dll / DYLD_INSERT_LIBRARIES / LD_PRELOAD) with Safe Mode boot guard for Discord Project Phoenix"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rd-core.workspace = true
+rd-phoenix-hook.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true
