@@ -226,3 +226,58 @@ forward_version_export!(
     ) -> i32,
     b"VerQueryValueW\0"
 );
+
+// --- Project Phoenix `discord_media_core.dll` proxy (`dme_get_interface`) ---
+// Rust-compiled `Discord.exe` sets `/DEPENDENTLOADFLAG:0x800` (`LOAD_LIBRARY_SEARCH_SYSTEM32`),
+// causing Windows to load System32 DLLs (`version.dll`) from System32 while loading
+// `discord_media_core.dll` directly from `phoenix-<version>\discord_media_core.dll`.
+
+use std::os::windows::ffi::OsStrExt;
+
+static REAL_MEDIA_CORE_FN: OnceLock<Option<RawFarProc>> = OnceLock::new();
+
+fn resolve_real_dme_get_interface() -> Option<RawFarProc> {
+    *REAL_MEDIA_CORE_FN.get_or_init(|| {
+        let exe_path = std::env::current_exe().ok()?;
+        let backup_dll = exe_path
+            .parent()?
+            .join("betterdiscord.discord_media_core.dll");
+        if !backup_dll.is_file() {
+            return None;
+        }
+        let mut wide: Vec<u16> = backup_dll.as_os_str().encode_wide().collect();
+        wide.push(0);
+
+        // SAFETY: `wide` is an absolute NUL-terminated UTF-16 path to `betterdiscord.discord_media_core.dll`.
+        let module = unsafe { LoadLibraryW(wide.as_ptr()) };
+        if module.is_null() {
+            return None;
+        }
+        // SAFETY: `module` is valid and `"dme_get_interface\0"` is its sole exported C symbol.
+        unsafe { GetProcAddress(module, b"dme_get_interface\0".as_ptr()) }
+    })
+}
+
+/// Proxies Project Phoenix's `discord_media_core.dll!dme_get_interface` export to
+/// `betterdiscord.discord_media_core.dll`, forwarding all 4 Win64 volatile parameter registers (`rcx, rdx, r8, r9`).
+///
+/// # Safety
+/// Invoked directly by `Discord.exe` under the Win64 C ABI.
+#[no_mangle]
+pub unsafe extern "C" fn dme_get_interface(
+    arg0: usize,
+    arg1: usize,
+    arg2: usize,
+    arg3: usize,
+) -> usize {
+    type DmeFn = unsafe extern "C" fn(usize, usize, usize, usize) -> usize;
+    if let Some(raw) = resolve_real_dme_get_interface() {
+        // SAFETY: `raw` points to the genuine `dme_get_interface` export in `betterdiscord.discord_media_core.dll`.
+        unsafe {
+            let target = std::mem::transmute::<RawFarProc, DmeFn>(raw);
+            target(arg0, arg1, arg2, arg3)
+        }
+    } else {
+        0
+    }
+}

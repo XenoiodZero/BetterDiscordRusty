@@ -16,13 +16,13 @@ pub enum DetectError {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "engine", rename_all = "snake_case")]
 pub enum DetectedRuntime {
-    /// Discord's native Rust + GPUI desktop client ("Project Phoenix").
+    /// Discord's native Rust + GPUI desktop client ("Project Phoenix", e.g. `phoenix-2.0.x`).
     PhoenixNative {
         executable_path: PathBuf,
         architecture: String,
         detected_gpui_symbols: bool,
     },
-    /// Discord's Electron desktop client (`resources/app.asar`).
+    /// Discord's Electron desktop client (`app-1.0.x/resources/app.asar`).
     Electron {
         resources_dir: PathBuf,
         original_asar_path: PathBuf,
@@ -74,8 +74,13 @@ pub struct DiscordInstall {
 }
 
 #[derive(Deserialize)]
-struct MacInstallStateToml {
+struct InstallStateToml {
     next: String,
+}
+
+#[derive(Deserialize)]
+struct LauncherSettingsToml {
+    distribution: Option<String>,
 }
 
 /// Discovers all installed Discord release channels (`Stable`, `PTB`, `Canary`, `Development`)
@@ -97,7 +102,8 @@ pub fn discover_discord_installations() -> Vec<DiscordInstall> {
     found
 }
 
-/// Inspects a specific Discord installation root directory (used by OS auto-discovery and unit tests).
+/// Inspects a specific Discord installation root directory (handling Discord's dual `phoenix-<ver>`
+/// and `app-<ver>` layout controlled by `launcher_settings.toml` and `install-state/*.toml`).
 pub fn inspect_discord_root(
     channel: DiscordChannel,
     base_dir: &Path,
@@ -106,23 +112,40 @@ pub fn inspect_discord_root(
         return Ok(None);
     }
 
-    // Check macOS new Rust updater `install-state/app.toml` if present
-    let install_state_toml = base_dir.join("install-state").join("app.toml");
-    if install_state_toml.is_file() {
-        if let Ok(raw) = std::fs::read_to_string(&install_state_toml) {
-            if let Ok(parsed) = toml::from_str::<MacInstallStateToml>(&raw) {
-                let app_dir = base_dir
-                    .join(format!("app-{}", parsed.next))
+    let active_distribution = read_launcher_distribution(base_dir);
+    let prefers_phoenix = active_distribution
+        .as_deref()
+        .map(|d| d.eq_ignore_ascii_case("phoenix"))
+        .unwrap_or_else(|| check_user_phoenix_setting(channel));
+
+    // 1. If `launcher_settings.toml` selects `distribution = "phoenix"` (or no `app-*` exists),
+    //    resolve via `install-state/phoenix.toml` or `phoenix-<version>` directories first.
+    if prefers_phoenix {
+        if let Some(phoenix_install) = resolve_phoenix_subdir(channel, base_dir)? {
+            return Ok(Some(phoenix_install));
+        }
+    }
+
+    // 2. Check `install-state/app.toml` (new Rust updater state for Electron builds on Windows/macOS)
+    let app_state_toml = base_dir.join("install-state").join("app.toml");
+    if !prefers_phoenix && app_state_toml.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(&app_state_toml) {
+            if let Ok(parsed) = toml::from_str::<InstallStateToml>(&raw) {
+                let win_dir = base_dir.join(format!("app-{}", parsed.next));
+                let mac_dir = win_dir
                     .join(format!("{}.app", channel.display_name()))
                     .join("Contents");
-                if app_dir.is_dir() {
-                    return classify_app_dir(channel, base_dir, &app_dir, parsed.next);
+                if mac_dir.is_dir() {
+                    return classify_app_dir(channel, base_dir, &mac_dir, parsed.next);
+                }
+                if win_dir.is_dir() {
+                    return classify_app_dir(channel, base_dir, &win_dir, parsed.next);
                 }
             }
         }
     }
 
-    // Check macOS `/Applications/Discord*.app/Contents`
+    // 3. Check macOS `/Applications/Discord*.app/Contents`
     if base_dir.extension().and_then(|e| e.to_str()) == Some("app") {
         let contents = base_dir.join("Contents");
         if contents.is_dir() {
@@ -130,7 +153,64 @@ pub fn inspect_discord_root(
         }
     }
 
-    // Check `app-<version>` directories managed by Discord's Windows/Linux updater
+    // 4. Scan `app-<version>` directories
+    if let Some((ver_str, latest_app_dir)) = find_latest_prefixed_dir(base_dir, "app-")? {
+        return classify_app_dir(channel, base_dir, &latest_app_dir, ver_str);
+    }
+
+    // 5. Even if `launcher_settings.toml` was absent, check for `phoenix-<version>` directories
+    if let Some(phoenix_install) = resolve_phoenix_subdir(channel, base_dir)? {
+        return Ok(Some(phoenix_install));
+    }
+
+    // 6. Flat Linux installation (e.g. `/opt/discord` or `/usr/share/discord`)
+    if base_dir.join("resources").is_dir() || find_discord_executable(channel, base_dir).is_some() {
+        return classify_app_dir(channel, base_dir, base_dir, "system".to_string());
+    }
+
+    Ok(None)
+}
+
+fn read_launcher_distribution(base_dir: &Path) -> Option<String> {
+    let path = base_dir.join("launcher_settings.toml");
+    let raw = std::fs::read_to_string(path).ok()?;
+    let parsed: LauncherSettingsToml = toml::from_str(&raw).ok()?;
+    parsed.distribution
+}
+
+fn resolve_phoenix_subdir(
+    channel: DiscordChannel,
+    base_dir: &Path,
+) -> Result<Option<DiscordInstall>, DetectError> {
+    let phoenix_toml = base_dir.join("install-state").join("phoenix.toml");
+    if phoenix_toml.is_file() {
+        if let Ok(raw) = std::fs::read_to_string(&phoenix_toml) {
+            if let Ok(parsed) = toml::from_str::<InstallStateToml>(&raw) {
+                let candidate = base_dir.join(format!("phoenix-{}", parsed.next));
+                let mac_candidate = candidate
+                    .join(format!("{}.app", channel.display_name()))
+                    .join("Contents");
+                if mac_candidate.is_dir() {
+                    return classify_app_dir(channel, base_dir, &mac_candidate, parsed.next);
+                }
+                if candidate.is_dir() {
+                    return classify_app_dir(channel, base_dir, &candidate, parsed.next);
+                }
+            }
+        }
+    }
+
+    if let Some((ver_str, latest_phoenix_dir)) = find_latest_prefixed_dir(base_dir, "phoenix-")? {
+        return classify_app_dir(channel, base_dir, &latest_phoenix_dir, ver_str);
+    }
+
+    Ok(None)
+}
+
+fn find_latest_prefixed_dir(
+    base_dir: &Path,
+    prefix: &str,
+) -> Result<Option<(String, PathBuf)>, DetectError> {
     let mut versioned_dirs: Vec<(Option<semver::Version>, String, PathBuf)> = Vec::new();
     for entry in std::fs::read_dir(base_dir)? {
         let entry = entry?;
@@ -141,24 +221,14 @@ pub fn inspect_discord_root(
         let Some(name) = path.file_name().and_then(|s| s.to_str()) else {
             continue;
         };
-        if let Some(ver_str) = name.strip_prefix("app-") {
+        if let Some(ver_str) = name.strip_prefix(prefix) {
             let parsed_ver = parse_loose_semver(ver_str);
             versioned_dirs.push((parsed_ver, ver_str.to_string(), path));
         }
     }
 
-    if !versioned_dirs.is_empty() {
-        versioned_dirs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-        let (_, ver_str, latest_app_dir) = versioned_dirs.pop().expect("non-empty");
-        return classify_app_dir(channel, base_dir, &latest_app_dir, ver_str);
-    }
-
-    // Flat Linux installation (e.g. `/opt/discord` or `/usr/share/discord`)
-    if base_dir.join("resources").is_dir() || find_discord_executable(channel, base_dir).is_some() {
-        return classify_app_dir(channel, base_dir, base_dir, "system".to_string());
-    }
-
-    Ok(None)
+    versioned_dirs.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+    Ok(versioned_dirs.pop().map(|(_, ver, path)| (ver, path)))
 }
 
 fn classify_app_dir(
@@ -167,6 +237,13 @@ fn classify_app_dir(
     app_dir: &Path,
     version: String,
 ) -> Result<Option<DiscordInstall>, DetectError> {
+    let is_explicit_phoenix_dir = app_dir
+        .file_name()
+        .and_then(|n| n.to_str())
+        .map(|n| n.starts_with("phoenix-"))
+        .unwrap_or(false)
+        || app_dir.join("discord-packaging.json").is_file();
+
     let resources_dir = if app_dir.join("resources").is_dir() {
         app_dir.join("resources")
     } else if app_dir.join("Resources").is_dir() {
@@ -177,10 +254,8 @@ fn classify_app_dir(
 
     let app_asar = resources_dir.join("app.asar");
     let bd_renamed_asar = resources_dir.join("betterdiscord.app.asar");
-    let phoenix_toggle_active = check_user_phoenix_setting(channel);
 
-    // Electron runtime if `app.asar` or `betterdiscord.app.asar` exists AND Phoenix mode isn't overriding to a native binary
-    if (app_asar.is_file() || bd_renamed_asar.is_file()) && !phoenix_toggle_active {
+    if !is_explicit_phoenix_dir && (app_asar.is_file() || bd_renamed_asar.is_file()) {
         let original_asar_path = if bd_renamed_asar.is_file() {
             bd_renamed_asar.clone()
         } else {
@@ -217,8 +292,12 @@ fn classify_app_dir(
         let (architecture, detected_gpui_symbols) = fingerprint_native_binary(&exe_path);
 
         let phoenix_manifest = app_dir.join("rustydiscord-phoenix.manifest.json");
+        let win_media_backup = app_dir.join("betterdiscord.discord_media_core.dll");
         let win_proxy_dll = app_dir.join("version.dll");
-        let state = if phoenix_manifest.is_file() || win_proxy_dll.is_file() {
+        let state = if phoenix_manifest.is_file()
+            || win_media_backup.is_file()
+            || win_proxy_dll.is_file()
+        {
             InjectionState::InjectedRustyDiscord
         } else {
             InjectionState::Clean
@@ -232,7 +311,7 @@ fn classify_app_dir(
             runtime: DetectedRuntime::PhoenixNative {
                 executable_path: exe_path,
                 architecture,
-                detected_gpui_symbols,
+                detected_gpui_symbols: detected_gpui_symbols || is_explicit_phoenix_dir,
             },
             state,
         }));
@@ -245,7 +324,7 @@ fn classify_app_dir(
 /// and Project Phoenix Rust/GPUI markers (`gpui::`, `phoenix`, `rustc`).
 pub fn fingerprint_native_binary(exe_path: &Path) -> (String, bool) {
     let Ok(bytes) = std::fs::read(exe_path) else {
-        return ("unknown".to_string(), false);
+        return (std::env::consts::ARCH.to_string(), false);
     };
 
     let arch = match object::File::parse(&*bytes) {
@@ -267,9 +346,30 @@ pub fn fingerprint_native_binary(exe_path: &Path) -> (String, bool) {
     let has_gpui = memmem::find(&bytes, b"gpui").is_some()
         || memmem::find(&bytes, b"GPUI").is_some()
         || memmem::find(&bytes, b"ProjectPhoenix").is_some()
-        || memmem::find(&bytes, b"phoenix_client").is_some();
+        || memmem::find(&bytes, b"phoenix").is_some();
 
     (arch, has_gpui)
+}
+
+/// Parses the binary's import table (`PE` / `ELF` / `Mach-O`) via `object` and returns deduplicated imported library names.
+pub fn list_imported_libraries(exe_path: &Path) -> Vec<String> {
+    let Ok(bytes) = std::fs::read(exe_path) else {
+        return Vec::new();
+    };
+    let Ok(obj) = object::File::parse(&*bytes) else {
+        return Vec::new();
+    };
+    let Ok(imports) = obj.imports() else {
+        return Vec::new();
+    };
+
+    let mut libs: Vec<String> = imports
+        .into_iter()
+        .map(|imp| String::from_utf8_lossy(imp.library()).to_ascii_lowercase())
+        .collect();
+    libs.sort();
+    libs.dedup();
+    libs
 }
 
 fn find_discord_executable(channel: DiscordChannel, app_dir: &Path) -> Option<PathBuf> {

@@ -6,8 +6,8 @@ pub mod scaffolder;
 pub mod watcher;
 
 pub use detector::{
-    discover_discord_installations, fingerprint_native_binary, inspect_discord_root, DetectError,
-    DetectedRuntime, DiscordInstall, InjectionState,
+    discover_discord_installations, fingerprint_native_binary, inspect_discord_root,
+    list_imported_libraries, DetectError, DetectedRuntime, DiscordInstall, InjectionState,
 };
 pub use injector::{
     install_into_discord, repair_discord_install, uninstall_from_discord, InjectError,
@@ -97,5 +97,44 @@ mod tests {
             scaffold_rust_wasm_plugin(tmp.path(), "SuperPingCounter", "Xenoi").expect("scaffold");
         assert!(scaffold_dir.join("Cargo.toml").is_file());
         assert!(scaffold_dir.join("src").join("lib.rs").is_file());
+
+        // 4. Test real-world coexistence of `app-1.0.9273` (Electron) + `phoenix-2.0.101321` (Phoenix)
+        //    with `launcher_settings.toml` (`distribution = "phoenix"`) and `install-state/phoenix.toml`
+        let dual_root = tmp.path().join("DiscordDual");
+        let old_electron = dual_root.join("app-1.0.9273").join("resources");
+        std::fs::create_dir_all(&old_electron).unwrap();
+        std::fs::write(old_electron.join("betterdiscord.app.asar"), b"legacy-bd").unwrap();
+
+        let phoenix_dir = dual_root.join("phoenix-2.0.101321");
+        std::fs::create_dir_all(&phoenix_dir).unwrap();
+        std::fs::write(phoenix_dir.join("Discord.exe"), b"MZ\x90\x00phoenix-gpui").unwrap();
+        std::fs::write(
+            phoenix_dir.join("discord-packaging.json"),
+            r#"{"channel":"stable","platform":"win","runtime_executable":"Discord.exe","version":2}"#,
+        )
+        .unwrap();
+        std::fs::create_dir_all(dual_root.join("install-state")).unwrap();
+        std::fs::write(
+            dual_root.join("launcher_settings.toml"),
+            "distribution = \"phoenix\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dual_root.join("install-state").join("phoenix.toml"),
+            "next = \"2.0.101321\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dual_root.join("install-state").join("app.toml"),
+            "next = \"1.0.9273\"\n",
+        )
+        .unwrap();
+
+        let dual_detected = inspect_discord_root(DiscordChannel::Stable, &dual_root)
+            .unwrap()
+            .expect("detected active phoenix distribution");
+        assert!(dual_detected.runtime.is_phoenix());
+        assert_eq!(dual_detected.version, "2.0.101321");
+        assert_eq!(dual_detected.app_dir, phoenix_dir);
     }
 }

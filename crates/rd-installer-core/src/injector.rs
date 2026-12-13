@@ -156,7 +156,23 @@ fn inject_phoenix_target(
     let exe_dir = executable_path.parent().unwrap_or(&install.app_dir);
 
     let proxy_dest = if cfg!(windows) {
-        exe_dir.join("version.dll")
+        // Clean up older `version.dll` proxy if present (`rustc` sets `/DEPENDENTLOADFLAG:0x800` on Phoenix `Discord.exe`).
+        let legacy_ver_dll = exe_dir.join("version.dll");
+        if legacy_ver_dll.is_file() {
+            let _ = std::fs::remove_file(&legacy_ver_dll);
+        }
+
+        let media_dll = exe_dir.join("discord_media_core.dll");
+        let backup_media_dll = exe_dir.join("betterdiscord.discord_media_core.dll");
+        if media_dll.is_file() || backup_media_dll.is_file() {
+            if !backup_media_dll.exists() {
+                std::fs::rename(&media_dll, &backup_media_dll)?;
+            }
+            media_dll
+        } else {
+            // Fallback for mock test layouts without `discord_media_core.dll`
+            legacy_ver_dll
+        }
     } else if cfg!(target_os = "macos") {
         exe_dir.join("librustydiscord_phoenix.dylib")
     } else {
@@ -239,6 +255,15 @@ pub fn uninstall_from_discord(install: &DiscordInstall) -> Result<String, Inject
             executable_path, ..
         } => {
             let exe_dir = executable_path.parent().unwrap_or(&install.app_dir);
+            let backup_media_dll = exe_dir.join("betterdiscord.discord_media_core.dll");
+            let media_dll = exe_dir.join("discord_media_core.dll");
+            if backup_media_dll.is_file() {
+                if media_dll.is_file() {
+                    std::fs::remove_file(&media_dll)?;
+                }
+                std::fs::rename(&backup_media_dll, &media_dll)?;
+            }
+
             for candidate in [
                 exe_dir.join("version.dll"),
                 exe_dir.join("librustydiscord_phoenix.dylib"),

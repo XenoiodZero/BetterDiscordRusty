@@ -91,6 +91,23 @@ pub fn initialize_phoenix_loader(explicit_exe_dir: Option<&Path>) -> Result<bool
     // Mark initialization healthy once runtime & hooks finish attaching without panic
     let _ = guard.mark_boot_healthy();
 
+    // Write a concrete runtime attachment audit record to `<DataDir>/phoenix-loader.log`
+    let plugin_count = runtime.addons().list_plugins().len();
+    let theme_count = runtime.addons().list_themes().len();
+    let log_line = format!(
+        "[PID {}] RustyDiscord Phoenix Loader attached (channel={}, safe_mode={}, plugins={}, themes={})\n",
+        std::process::id(),
+        channel.as_slug(),
+        safe_mode,
+        plugin_count,
+        theme_count,
+    );
+    let _ = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(paths.base_dir.join("phoenix-loader.log"))
+        .and_then(|mut f| std::io::Write::write_all(&mut f, log_line.as_bytes()));
+
     let _ = PHOENIX_SESSION.set(ActivePhoenixSession {
         runtime,
         _hot_reloader: hot_reloader,

@@ -7,8 +7,9 @@ use rd_core::{
     AddonKind, AddonManager, DataDirMode, DiscordChannel, JsonStore, RdPaths, SafeModeGuard,
 };
 use rd_installer_core::{
-    discover_discord_installations, install_into_discord, repair_discord_install,
-    scaffold_rust_wasm_plugin, uninstall_from_discord, PayloadArtifacts, UpdaterPersistenceMonitor,
+    discover_discord_installations, install_into_discord, list_imported_libraries,
+    repair_discord_install, scaffold_rust_wasm_plugin, uninstall_from_discord, DetectedRuntime,
+    PayloadArtifacts, UpdaterPersistenceMonitor,
 };
 
 #[derive(Debug, Parser)]
@@ -235,8 +236,22 @@ fn cmd_status(channel: DiscordChannel, data_mode: DataDirMode, as_json: bool) ->
     let themes = mgr.list_themes();
 
     if as_json {
+        let phoenix_imports: Vec<serde_json::Value> = installs
+            .iter()
+            .filter_map(|inst| match &inst.runtime {
+                DetectedRuntime::PhoenixNative {
+                    executable_path, ..
+                } => Some(serde_json::json!({
+                    "channel": inst.channel.as_slug(),
+                    "executable": executable_path,
+                    "importedLibraries": list_imported_libraries(executable_path),
+                })),
+                _ => None,
+            })
+            .collect();
         let report = serde_json::json!({
             "installations": installs,
+            "phoenixBinaryImports": phoenix_imports,
             "dataDir": paths.base_dir,
             "engineState": safe_state,
             "pluginCount": plugins.len(),
